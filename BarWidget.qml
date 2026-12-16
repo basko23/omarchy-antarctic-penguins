@@ -11,10 +11,6 @@ BarWidget {
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
 
-  // Rust helper shipped in bin/: fetches the RSS feed with curl and prints a
-  // sanitized JSON array of at most three { title, source } objects.
-  readonly property string helperBin: Qt.resolvedUrl("bin/antarctic-penguins-helper").toString().replace(/^file:\/\//, "")
-
   property bool popupOpen: false
   // -1 until the first successful fetch.
   property int liveCount: -1
@@ -73,6 +69,56 @@ BarWidget {
   function refreshData() {
     refreshCount()
     refreshNews()
+  }
+
+  // Decode one XML text fragment from the untrusted RSS feed: CDATA wrappers,
+  // numeric and named entities, control characters, and collapsed whitespace.
+  function decodeXml(value) {
+    var s = String(value || "")
+    s = s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    s = s.replace(/&#x([0-9a-fA-F]+);/g, function(_, hex) {
+      var cp = parseInt(hex, 16)
+      return (cp > 0 && cp <= 0x10ffff) ? String.fromCodePoint(cp) : ""
+    })
+    s = s.replace(/&#(\d+);/g, function(_, dec) {
+      var cp = parseInt(dec, 10)
+      return (cp > 0 && cp <= 0x10ffff) ? String.fromCodePoint(cp) : ""
+    })
+    s = s.replace(/&quot;/g, "\"").replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")
+    s = s.replace(/[\u0000-\u001f\u007f]/g, " ")
+    return s.replace(/\s+/g, " ").trim()
+  }
+
+  // Parse the RSS document into at most `limit` { title, source } entries.
+  // Headlines stay plain text and are rendered with Text.PlainText.
+  function parseNews(xml, limit) {
+    var max = (typeof limit === "number" && limit > 0) ? Math.min(Math.floor(limit), 10) : 3
+    var items = []
+    var input = String(xml || "")
+    if (input.length === 0 || input.length > 300000) return items
+    var re = /<item>([\s\S]*?)<\/item>/g
+    var match = re.exec(input)
+    while (match && items.length < max) {
+      var body = match[1]
+      var titleMatch = /<title>([\s\S]*?)<\/title>/.exec(body)
+      if (titleMatch) {
+        var title = decodeXml(titleMatch[1])
+        var source = ""
+        var cut = title.lastIndexOf(" - ")
+        if (cut > 12) {
+          source = title.slice(cut + 3).trim()
+          title = title.slice(0, cut).trim()
+        }
+        if (title.length > 0) {
+          items.push({
+            title: title.slice(0, 120),
+            source: source.slice(0, 40)
+          })
+        }
+      }
+      match = re.exec(input)
+    }
+    return items
   }
 
   onNewsLanguageChanged: {
@@ -137,34 +183,22 @@ BarWidget {
 
   Process {
     id: newsProc
-    command: [root.helperBin, root.newsUrl]
+    command: ["curl", "-fs", "--compressed", "--max-time", "12", "--max-filesize", "300000", root.newsUrl]
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: {
         if (root.newsRequestLang !== root.newsLanguage) return
-        var raw = String(text || "").trim()
-        if (raw.length === 0 || raw.length > 65536) {
-          root.newsStatus = "error"
-          return
-        }
-        var data = null
-        try {
-          data = JSON.parse(raw)
-        } catch (e) {
-          root.newsStatus = "error"
-          return
-        }
-        if (!Array.isArray(data)) {
+        var raw = String(text || "")
+        if (raw.length === 0 || raw.length > 300000) {
           root.newsStatus = "error"
           return
         }
         var items = []
-        for (var i = 0; i < data.length && items.length < 3; i++) {
-          var entry = data[i]
-          if (!entry || typeof entry !== "object") continue
-          var title = typeof entry.title === "string" ? entry.title.slice(0, 120) : ""
-          var source = typeof entry.source === "string" ? entry.source.slice(0, 40) : ""
-          if (title.length > 0) items.push({ title: title, source: source })
+        try {
+          items = root.parseNews(raw, 3)
+        } catch (e) {
+          root.newsStatus = "error"
+          return
         }
         root.newsItems = items
         root.newsStatus = "ok"
