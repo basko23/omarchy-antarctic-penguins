@@ -1,0 +1,26 @@
+{
+  "tooltip.count": "Penguins in Antarctica: %1 (research-grade iNaturalist observations south of 60° S). Click to refresh.",
+  "tooltip.loading": "Counting penguins in Antarctica…",
+  "tooltip.errorUnknown": "Couldn't reach iNaturalist yet. Click to retry.",
+  "tooltip.error": "Couldn't reach iNaturalist right now. Last known count: %1.",
+  "count.penguins": {
+    "one": "%1 penguin",
+    "other": "%1 penguins"
+  },
+  "count.unknown": "Counting…",
+  "title": "Penguins in Antarctica",
+  "fact": "Penguins live in the Southern Hemisphere. This counts research-grade penguin observations south of 60° S from iNaturalist.",
+  "live.check": "Refresh now",
+  "live.checking": "Refreshing…",
+  "live.ok": {
+    "one": "iNaturalist: %1 research-grade penguin observation south of 60° S (checked at %2).",
+    "other": "iNaturalist: %1 research-grade penguin observations south of 60° S (checked at %2)."
+  },
+  "live.error": "Couldn't reach iNaturalist. Showing the last known count.",
+  "live.note": "Updates at startup and automatically whenever you click the widget.",
+  "news.title": "Latest penguin news",
+  "news.loading": "Loading news…",
+  "news.error": "Couldn't load penguin news.",
+  "news.empty": "No penguin news right now.",
+  "news.stale": "Couldn't refresh the news; showing the last loaded headlines."
+}

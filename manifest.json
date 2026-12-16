@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.basko23.antarctic-penguins",
+  "name": "Antarctic Penguins",
+  "version": "1.0.0",
+  "author": "basko23",
+  "license": "MIT",
+  "description": "Shows how many penguins live in Antarctica from iNaturalist observations, with live penguin news, a waddling penguin popup, English/Russian localization, and full Omarchy theme support.",
+  "kinds": ["bar-widget"],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Antarctic Penguins",
+    "description": "Penguin count from iNaturalist observations south of 60° S, with world penguin news and an animated popup.",
+    "category": "Info",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}
