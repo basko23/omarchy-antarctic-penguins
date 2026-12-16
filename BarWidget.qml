@@ -4,13 +4,16 @@ import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
-import "News.js" as News
 
 BarWidget {
   id: root
   moduleName: "io.github.basko23.antarctic-penguins"
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
+
+  // Rust helper shipped in bin/: fetches the RSS feed with curl and prints a
+  // sanitized JSON array of at most three { title, source } objects.
+  readonly property string helperBin: Qt.resolvedUrl("bin/antarctic-penguins-helper").toString().replace(/^file:\/\//, "")
 
   property bool popupOpen: false
   // -1 until the first successful fetch.
@@ -134,22 +137,34 @@ BarWidget {
 
   Process {
     id: newsProc
-    command: ["curl", "-fs", "--compressed", "--max-time", "12", "--max-filesize", "300000", root.newsUrl]
+    command: [root.helperBin, root.newsUrl]
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: {
         if (root.newsRequestLang !== root.newsLanguage) return
-        var raw = String(text || "")
-        if (raw.length === 0 || raw.length > 300000) {
+        var raw = String(text || "").trim()
+        if (raw.length === 0 || raw.length > 65536) {
+          root.newsStatus = "error"
+          return
+        }
+        var data = null
+        try {
+          data = JSON.parse(raw)
+        } catch (e) {
+          root.newsStatus = "error"
+          return
+        }
+        if (!Array.isArray(data)) {
           root.newsStatus = "error"
           return
         }
         var items = []
-        try {
-          items = News.parseNews(raw, 3)
-        } catch (e) {
-          root.newsStatus = "error"
-          return
+        for (var i = 0; i < data.length && items.length < 3; i++) {
+          var entry = data[i]
+          if (!entry || typeof entry !== "object") continue
+          var title = typeof entry.title === "string" ? entry.title.slice(0, 120) : ""
+          var source = typeof entry.source === "string" ? entry.source.slice(0, 40) : ""
+          if (title.length > 0) items.push({ title: title, source: source })
         }
         root.newsItems = items
         root.newsStatus = "ok"

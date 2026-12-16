@@ -2,14 +2,14 @@
 
 An [Omarchy](https://omarchy.org) shell plugin that shows how many penguins live in Antarctica — counted from research-grade penguin observations on [iNaturalist](https://www.inaturalist.org) — with the latest penguin news and a small animated penguin popup.
 
-The bar widget displays a penguin icon and the current observation count (for example `🐧 8798`). Click it to open a themed card with the count, a short fact, a refresh button, and the latest penguin headlines. The penguin in the card does a little waddle-and-hop when the card opens.
+The bar widget displays a penguin icon and the current observation count (for example `🐧 8798`). Click it to open a themed card with the count, a short fact, a refresh button, and the latest penguin headlines. The penguin in the card does a little waddle-and-hop when the card opens. The preview above shows the English interface; Russian is included too and both follow Omarchy's display language.
 
-![Antarctic Penguins preview](preview.png)
+The news feed is fetched and parsed by a small, dependency-free Rust helper (`helper/`, shipped as `bin/antarctic-penguins-helper`) that turns the RSS feed into sanitized JSON for the QML widget.
 
 ## Features
 
 - **Live penguin count** from the public iNaturalist API: research-grade penguin (Sphenisciformes) observations south of 60° S.
-- **World penguin news** from Google News RSS, with sports-team results filtered out. The feed follows the Omarchy display language: Russian for `ru`, the global English edition otherwise.
+- **World penguin news** from Google News RSS, with sports-team results filtered out. The feed follows the Omarchy display language: Russian for `ru`, the global English edition otherwise. A **Rust helper** (std-only, no crates) fetches and parses the feed into bounded, sanitized JSON, so headlines are always rendered as plain text.
 - **Click to refresh**: opening the widget refreshes both the count and the news; the card also has a **Refresh now** button.
 - **English and Russian** interface via Omarchy's `Commons.Translations` catalogs (`i18n/en.json`, `i18n/ru.json`). Missing languages fall back to English.
 - **Omarchy theme support**: colors, fonts, spacing, popup, button, and borders come from `Commons.Color`, `Style`, `PopupCard`, and `Button`, so every light, dark, and transparent theme works.
@@ -20,6 +20,7 @@ The bar widget displays a penguin icon and the current observation count (for ex
 
 - Omarchy 4.5 / 4.6 or newer (Quickshell-based Omarchy shell with plugin support).
 - `curl` available on `PATH` (included in a standard Omarchy install).
+- A prebuilt Linux x86_64 helper binary is included at `bin/antarctic-penguins-helper`. Rebuilding it from `helper/` needs Rust/Cargo, but it is not required at runtime.
 - Internet access for the two fixed HTTPS sources below. Everything else runs locally.
 
 ## Installation
@@ -58,13 +59,13 @@ The plugin has no user settings. It follows the Omarchy theme and display langua
 
 ## Network access and privacy
 
-The plugin makes only these outbound requests, both fixed HTTPS URLs started with `curl -fs --compressed --max-time 12 --max-filesize ...`:
+The plugin makes only these outbound requests, both fixed HTTPS URLs:
 
-- **iNaturalist API** — counts research-grade penguin observations south of 60° S:
+- **iNaturalist API** — counts research-grade penguin observations south of 60° S, fetched directly by QML with `curl -fs --compressed --max-time 12 --max-filesize 65536`:
   `https://api.inaturalist.org/v1/observations?taxon_id=67564&swlat=-90&swlng=-180&nelat=-60&nelng=180&per_page=0&quality_grade=research` (64 KB response cap).
-- **Google News RSS** — latest penguin headlines, Russian edition for `ru`, world English edition otherwise (300 KB response cap).
+- **Google News RSS** — latest penguin headlines, Russian edition for `ru`, world English edition otherwise. The Rust helper accepts only URLs starting with `https://news.google.com/rss/search?`, calls `curl -fs --compressed --max-time 12 --max-filesize 300000`, caps the response at 300 KB, and returns only the first three sanitized `{ title, source }` entries as JSON.
 
-Requests run once when the shell loads the plugin and when you click the widget or the refresh button. There are no background timers, no analytics, no accounts, and no user data is sent. Headlines are treated as untrusted text and rendered as plain text.
+Requests run once when the shell loads the plugin and when you click the widget or the refresh button. There are no background timers, no analytics, no accounts, and no user data is sent. Headlines are treated as untrusted text, decoded safely, length-capped, and rendered as plain text.
 
 ## Translations
 
@@ -82,10 +83,21 @@ This removes the plugin from the bar layout and deletes its folder from `~/.conf
 ## Development and validation
 
 ```bash
+# Rust helper: unit tests, then rebuild the bundled binary
+cargo test --manifest-path helper/Cargo.toml
+cargo build --release --manifest-path helper/Cargo.toml
+cp helper/target/release/antarctic-penguins-helper bin/antarctic-penguins-helper
+
+# Plugin checks
 omarchy plugin validate .
 /usr/lib/qt6/bin/qmllint -I "$OMARCHY_PATH/shell" *.qml
 omarchy agent look plugin . --set liveCount=8798 --set checkStatus=ok --set newsStatus=ok
+
+# Try the helper against the live feeds
+./bin/antarctic-penguins-helper 'https://news.google.com/rss/search?q=penguins+animal+-hockey+-NHL+-Pittsburgh+-football+-basketball&hl=en-US&gl=US&ceid=US:en' | jq .
 ```
+
+The helper source lives in `helper/src/main.rs`; its unit tests cover XML entities, CDATA, markup-shaped titles, JSON escaping, malformed/oversized input, and UTF-8 length caps.
 
 ## Data sources
 

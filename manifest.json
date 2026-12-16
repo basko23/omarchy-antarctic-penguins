@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "basko23",
   "license": "MIT",
-  "description": "Shows how many penguins live in Antarctica from iNaturalist observations, with live penguin news, a waddling penguin popup, English/Russian localization, and full Omarchy theme support.",
+  "description": "Shows how many penguins live in Antarctica from iNaturalist observations, with live penguin news parsed by a bundled Rust helper, a waddling penguin popup, English/Russian localization, and full Omarchy theme support.",
   "kinds": ["bar-widget"],
   "entryPoints": {
     "barWidget": "BarWidget.qml"
