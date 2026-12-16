@@ -1,10 +1,10 @@
-# Antarctic Penguins
+# Penguin Tracker
 
-An [Omarchy](https://omarchy.org) shell plugin that shows how many penguins live in Antarctica — counted from research-grade penguin observations on [iNaturalist](https://www.inaturalist.org) — with the latest penguin news and a small animated penguin popup.
+A penguin tracker for the [Omarchy](https://omarchy.org) bar: it counts penguin observations in Antarctica from [iNaturalist](https://www.inaturalist.org) and shows the latest penguin news.
 
-![Antarctic Penguins preview](preview.png)
+![Penguin Tracker preview](preview.png)
 
-The bar widget displays a penguin icon and the current observation count (for example `🐧 8798`). Click it to open a themed card with the count, a short fact, a refresh button, and the latest penguin headlines. The penguin in the card does a little waddle-and-hop when the card opens. The screenshot shows the English interface; Russian is included too and both follow Omarchy's display language.
+The bar widget shows a penguin icon and the current observation count (for example `🐧 8798`). Click it to open a themed card with the count, a short fact, a refresh button, and the latest penguin headlines; the penguin in the card does a little waddle-and-hop when the card opens. The screenshot shows the English interface — Russian is included too, and both follow Omarchy's display language.
 
 The news feed is fetched and parsed by a small, dependency-free Rust helper (`helper/`, shipped as `bin/antarctic-penguins-helper`) that turns the RSS feed into sanitized JSON for the QML widget.
 
@@ -31,6 +31,11 @@ The news feed is fetched and parsed by a small, dependency-free Rust helper (`he
 
 ```bash
 omarchy plugin add https://github.com/basko23/omarchy-antarctic-penguins --enable
+```
+
+When run interactively, Omarchy asks where to place the widget on the bar: `left`, `centerBegin`, `center`, `centerEnd`, `tray`, or `right`. **`right` is preselected by default** (the manifest sets `"defaultSection": "right"`); press Enter to accept it or pick another position. If the widget was added without a prompt, place it manually:
+
+```bash
 omarchy bar put io.github.basko23.antarctic-penguins --section right
 ```
 

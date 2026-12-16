@@ -1,18 +1,20 @@
 {
   "schemaVersion": 1,
   "id": "io.github.basko23.antarctic-penguins",
-  "name": "Antarctic Penguins",
+  "name": "Penguin Tracker",
   "version": "1.0.0",
   "author": "basko23",
   "license": "MIT",
-  "description": "Shows how many penguins live in Antarctica from iNaturalist observations, with live penguin news parsed by a bundled Rust helper, a waddling penguin popup, English/Russian localization, and full Omarchy theme support.",
-  "kinds": ["bar-widget"],
+  "description": "Penguin tracker for the Omarchy bar: counts penguin observations in Antarctica from iNaturalist and shows the latest penguin news.",
+  "kinds": [
+    "bar-widget"
+  ],
   "entryPoints": {
     "barWidget": "BarWidget.qml"
   },
   "barWidget": {
-    "displayName": "Antarctic Penguins",
-    "description": "Penguin count from iNaturalist observations south of 60° S, with world penguin news and an animated popup.",
+    "displayName": "Penguin Tracker",
+    "description": "Counts penguin observations in Antarctica from iNaturalist and shows the latest penguin news.",
     "category": "Info",
     "allowMultiple": false,
     "defaultSection": "right"
