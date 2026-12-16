@@ -2,7 +2,9 @@
 
 An [Omarchy](https://omarchy.org) shell plugin that shows how many penguins live in Antarctica — counted from research-grade penguin observations on [iNaturalist](https://www.inaturalist.org) — with the latest penguin news and a small animated penguin popup.
 
-The bar widget displays a penguin icon and the current observation count (for example `🐧 8798`). Click it to open a themed card with the count, a short fact, a refresh button, and the latest penguin headlines. The penguin in the card does a little waddle-and-hop when the card opens. The preview above shows the English interface; Russian is included too and both follow Omarchy's display language.
+![Antarctic Penguins preview](preview.png)
+
+The bar widget displays a penguin icon and the current observation count (for example `🐧 8798`). Click it to open a themed card with the count, a short fact, a refresh button, and the latest penguin headlines. The penguin in the card does a little waddle-and-hop when the card opens. The screenshot shows the English interface; Russian is included too and both follow Omarchy's display language.
 
 The news feed is fetched and parsed by a small, dependency-free Rust helper (`helper/`, shipped as `bin/antarctic-penguins-helper`) that turns the RSS feed into sanitized JSON for the QML widget.
 
