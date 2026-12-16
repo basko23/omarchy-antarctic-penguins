@@ -52,11 +52,13 @@ The plugin has no user settings. It follows the Omarchy theme and display langua
 
 ## Network access and privacy
 
-The plugin makes only these outbound requests, both fixed HTTPS URLs started by QML with `curl -fs --compressed --max-time 12 --max-filesize ...`:
+The plugin makes only these outbound requests, both fixed HTTPS URLs started by QML with `curl -fs --max-time 12 --max-filesize <cap> -H "Accept-Encoding: identity"`:
 
 - **iNaturalist API** — counts research-grade penguin observations south of 60° S:
   `https://api.inaturalist.org/v1/observations?taxon_id=67564&swlat=-90&swlng=-180&nelat=-60&nelng=180&per_page=0&quality_grade=research` (64 KB response cap).
 - **Google News RSS** — latest penguin headlines, Russian edition for `ru`, world English edition otherwise (300 KB response cap, query excludes sports teams named "Penguins").
+
+Transfers intentionally omit `--compressed` and request `Accept-Encoding: identity`, so the body is identity-encoded and `--max-filesize` bounds the exact bytes received on every curl version (older curl releases applied that limit only to compressed bytes). A response is published only after curl exits successfully and its output stream is complete; a failed, truncated, oversized, or malformed transfer is shown as an error and never as data.
 
 Requests run once when the shell loads the plugin and when you click the widget or the refresh button. There are no background timers, no analytics, no accounts, and no user data is sent. Headlines are treated as untrusted text: XML entities and CDATA are decoded, control characters stripped, text length-capped, and everything is rendered with `Text.PlainText`.
 

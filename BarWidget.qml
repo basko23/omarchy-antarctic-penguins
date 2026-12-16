@@ -49,18 +49,25 @@ BarWidget {
   }
 
   function refreshCount() {
-    if (root.checkStatus !== "loading" && !countProc.running) {
-      root.checkStatus = "loading"
-      countProc.running = true
-    }
+    if (root.checkStatus === "loading" || countProc.running) return
+    countProc.raw = ""
+    countProc.streamDone = false
+    countProc.exited = false
+    countProc.exitCode = -1
+    root.checkStatus = "loading"
+    countProc.running = true
   }
 
   function refreshNews() {
     if (newsProc.running) {
-      // A fetch for the previous language is still running; its exit handler
+      // A fetch for the previous language is still running; its finish handler
       // starts the new one. A same-language fetch is already in progress.
       return
     }
+    newsProc.raw = ""
+    newsProc.streamDone = false
+    newsProc.exited = false
+    newsProc.exitCode = -1
     root.newsRequestLang = root.newsLanguage
     root.newsStatus = "loading"
     newsProc.running = true
@@ -69,6 +76,67 @@ BarWidget {
   function refreshData() {
     refreshCount()
     refreshNews()
+  }
+
+  // Publish a count only after curl has exited successfully and its output
+  // stream is complete; a failed or truncated transfer is always an error.
+  function finishCount() {
+    if (!countProc.streamDone || !countProc.exited) return
+    if (countProc.exitCode !== 0) {
+      root.checkStatus = "error"
+      return
+    }
+    var raw = String(countProc.raw || "").trim()
+    if (raw.length === 0 || raw.length > 65536) {
+      root.checkStatus = "error"
+      return
+    }
+    var data = null
+    try {
+      data = JSON.parse(raw)
+    } catch (e) {
+      root.checkStatus = "error"
+      return
+    }
+    var total = data ? data.total_results : null
+    if (typeof total !== "number" || !isFinite(total) || total < 0 || Math.floor(total) !== total || total > 999999) {
+      root.checkStatus = "error"
+      return
+    }
+    root.liveCount = total
+    root.lastChecked = new Date()
+    root.checkStatus = "ok"
+  }
+
+  // Publish news only after a successful, complete transfer in the current
+  // language; partial output from a failed curl run is never shown.
+  function finishNews() {
+    if (!newsProc.streamDone || !newsProc.exited) return
+    if (root.newsRequestLang !== root.newsLanguage) {
+      // Language changed while this fetch was running: fetch again in the
+      // new language now that the old process has finished.
+      root.newsStatus = "loading"
+      Qt.callLater(root.refreshNews)
+      return
+    }
+    if (newsProc.exitCode !== 0) {
+      root.newsStatus = "error"
+      return
+    }
+    var raw = String(newsProc.raw || "")
+    if (raw.length === 0 || raw.length > 300000) {
+      root.newsStatus = "error"
+      return
+    }
+    var items = []
+    try {
+      items = root.parseNews(raw, 3)
+    } catch (e) {
+      root.newsStatus = "error"
+      return
+    }
+    root.newsItems = items
+    root.newsStatus = "ok"
   }
 
   // Decode one XML text fragment from the untrusted RSS feed: CDATA wrappers,
@@ -150,69 +218,51 @@ BarWidget {
 
   Process {
     id: countProc
-    command: ["curl", "-fs", "--compressed", "--max-time", "12", "--max-filesize", "65536", root.countUrl]
+    // No --compressed: the transfer stays identity-encoded, so --max-filesize
+    // bounds the exact bytes read on every curl version, not just 8.20+.
+    command: ["curl", "-fs", "--max-time", "12", "--max-filesize", "65536", "-H", "Accept-Encoding: identity", root.countUrl]
+
+    property string raw: ""
+    property bool streamDone: false
+    property bool exited: false
+    property int exitCode: -1
+
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: {
-        var raw = String(text || "").trim()
-        if (raw.length === 0 || raw.length > 65536) {
-          root.checkStatus = "error"
-          return
-        }
-        var data = null
-        try {
-          data = JSON.parse(raw)
-        } catch (e) {
-          root.checkStatus = "error"
-          return
-        }
-        var total = data ? data.total_results : null
-        if (typeof total !== "number" || !isFinite(total) || total < 0 || Math.floor(total) !== total || total > 999999) {
-          root.checkStatus = "error"
-          return
-        }
-        root.liveCount = total
-        root.lastChecked = new Date()
-        root.checkStatus = "ok"
+        countProc.raw = String(text || "")
+        countProc.streamDone = true
+        root.finishCount()
       }
     }
     onExited: function(exitCode) {
-      if (exitCode !== 0) root.checkStatus = "error"
+      countProc.exitCode = exitCode
+      countProc.exited = true
+      root.finishCount()
     }
   }
 
   Process {
     id: newsProc
-    command: ["curl", "-fs", "--compressed", "--max-time", "12", "--max-filesize", "300000", root.newsUrl]
+    command: ["curl", "-fs", "--max-time", "12", "--max-filesize", "300000", "-H", "Accept-Encoding: identity", root.newsUrl]
+
+    property string raw: ""
+    property bool streamDone: false
+    property bool exited: false
+    property int exitCode: -1
+
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: {
-        if (root.newsRequestLang !== root.newsLanguage) return
-        var raw = String(text || "")
-        if (raw.length === 0 || raw.length > 300000) {
-          root.newsStatus = "error"
-          return
-        }
-        var items = []
-        try {
-          items = root.parseNews(raw, 3)
-        } catch (e) {
-          root.newsStatus = "error"
-          return
-        }
-        root.newsItems = items
-        root.newsStatus = "ok"
+        newsProc.raw = String(text || "")
+        newsProc.streamDone = true
+        root.finishNews()
       }
     }
     onExited: function(exitCode) {
-      if (root.newsRequestLang !== root.newsLanguage) {
-        // Language changed while this fetch was running: fetch again in the
-        // new language now that the old process has finished.
-        root.newsStatus = "loading"
-        Qt.callLater(root.refreshNews)
-        return
-      }
-      if (exitCode !== 0) root.newsStatus = "error"
+      newsProc.exitCode = exitCode
+      newsProc.exited = true
+      root.finishNews()
     }
   }
 
